@@ -421,7 +421,7 @@
 <!-- ============ SLIDE 12: ENGAGEMENT ============ -->
 <div class="slide content" id="s12">
   <div class="topbar"></div>
-  <div class="action-title">Los posts de <span>producto generan 2x mas consultas de compra</span> que cualquier otro tipo de contenido</div>
+  <div class="action-title">Los posts de <span>producto generan el 90% de las consultas de compra</span> (196 de 217) y un promedio de 4.1 comentarios/post</div>
   <div class="body">
     <div class="body-col" style="flex:3">
       <div class="card flex-1">
@@ -429,7 +429,7 @@
       </div>
       <div class="insight insight-blue">
         <div class="icon">&#9656;</div>
-        <div><strong>Paradoja del humor:</strong> Los reels de humor/meme generan mas views y alcance (observable en metricas de IG), pero el menor ratio de comentarios accionables (0.9/post vs 2.4 en promos). Sirven para awareness, no para conversion. El mix ideal es 60% producto/promo + 40% humor/engagement.</div>
+        <div><strong>Paradoja del sorteo:</strong> Promo/Sorteo genera 709 comentarios en solo 5 posts pero apenas 3 consultas de compra (0.4%). Producto genera 399 comentarios en 98 posts con 196 consultas (49%). Los sorteos generan vanity metrics; los posts de producto generan pipeline real.</div>
       </div>
     </div>
     <div class="body-col" style="flex:2">
@@ -438,17 +438,17 @@
         <table>
           <thead><tr><th>Tipo</th><th>Posts</th><th>Coment.</th><th>Prom/Post</th><th>Consultas</th></tr></thead>
           <tbody>
-            <tr><td><strong>Producto</strong></td><td>34</td><td>69</td><td>2.0</td><td><strong>27</strong></td></tr>
-            <tr><td><strong>Promo/Sorteo</strong></td><td>14</td><td>34</td><td><strong>2.4</strong></td><td>14</td></tr>
-            <tr><td>Otro</td><td>17</td><td>27</td><td>1.6</td><td>15</td></tr>
-            <tr><td>Humor/Meme</td><td>15</td><td>14</td><td>0.9</td><td>3</td></tr>
-            <tr><td>Testimonio</td><td>4</td><td>4</td><td>1.0</td><td>1</td></tr>
+            <tr><td><strong>Producto</strong></td><td>98</td><td>399</td><td><strong>4.1</strong></td><td><strong>196</strong></td></tr>
+            <tr><td>Promo/Sorteo</td><td>5</td><td>709</td><td>141.8*</td><td>3</td></tr>
+            <tr><td>Humor/Meme</td><td>23</td><td>20</td><td>0.9</td><td>11</td></tr>
+            <tr><td>Otro</td><td>21</td><td>19</td><td>0.9</td><td>7</td></tr>
+            <tr><td>Testimonio</td><td>2</td><td>2</td><td>1.0</td><td>0</td></tr>
           </tbody>
         </table>
       </div>
       <div class="narrative" style="flex:1">
-        <p><strong>Posts de producto</strong> (fotos/videos de laptops, tablets, iPhones) son el motor de leads: generan <span class="num">27 consultas de compra</span> — el 45% de todas las consultas con solo el 40% de los posts.</p>
-        <p><strong>Promos y sorteos</strong> tienen el ratio mas alto de engagement (2.4 comentarios/post) y generan 14 consultas. El sorteo de laptop UCV fue el post individual con mas interaccion.</p>
+        <p><strong>Posts de producto</strong> (fotos/videos de laptops, tablets, iPhones) son el motor de leads: generan <span class="num">196 consultas de compra</span> — el 90% de todas las consultas. Son 98 de 149 posts (66%) y concentran el valor transaccional.</p>
+        <p><strong>Promos y sorteos</strong> generan volumen masivo (709 comentarios en solo 5 posts) pero casi cero consultas de compra (3). El sorteo UCV en IG genero ~700 comentarios de tags y participacion, no leads. *El promedio de 141.8 es un outlier por el sorteo de mayo.</p>
         <p><strong>Posts de testimonio</strong> son los menos frecuentes (4 posts) y generan poco volumen. Sin embargo, son los mas valiosos para social proof. Aumentar este tipo de contenido podria mejorar la conversion de consultas a postulaciones.</p>
       </div>
     </div>
@@ -610,13 +610,13 @@ new Chart(document.getElementById('chartSentMensual'),{type:'bar',data:{
 
 // Engagement por tipo
 new Chart(document.getElementById('chartEng'),{type:'bar',data:{
-  labels:['Producto\n(34 posts)','Promo/Sorteo\n(14 posts)','Otro\n(17 posts)','Humor/Meme\n(15 posts)','Testimonio\n(4 posts)'],
+  labels:['Producto\n(98 posts)','Promo/Sorteo\n(5 posts)','Humor/Meme\n(23 posts)','Otro\n(21 posts)','Testimonio\n(2 posts)'],
   datasets:[
-    {label:'Total comentarios',data:[69,34,27,14,4],backgroundColor:'rgba(49,130,206,.25)',borderColor:'#3182ce',borderWidth:2,borderRadius:4},
-    {label:'Consultas de compra',data:[27,14,15,3,1],backgroundColor:'#3182ce',borderRadius:4},
+    {label:'Total comentarios',data:[399,709,20,19,2],backgroundColor:'rgba(49,130,206,.25)',borderColor:'#3182ce',borderWidth:2,borderRadius:4},
+    {label:'Consultas de compra',data:[196,3,11,7,0],backgroundColor:'#3182ce',borderRadius:4},
   ]
 },options:{responsive:true,maintainAspectRatio:false,
-  plugins:{legend:{position:'bottom'},title:{display:true,text:'Posts de producto: mayor volumen total y mayor conversion a consultas de compra',font:{size:12,weight:'bold'},color:'#1a365d'}},
+  plugins:{legend:{position:'bottom'},title:{display:true,text:'Producto genera 196 consultas (90% del total) — Promo/Sorteo genera volumen pero no leads',font:{size:12,weight:'bold'},color:'#1a365d'}},
   scales:{y:{title:{display:true,text:'Comentarios'},grid:{color:'#f0f0f0'}}}}});
 
 // Volumen semanal
