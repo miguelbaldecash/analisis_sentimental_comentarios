@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BaldeCash — Analisis de Comentarios RRSS</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --primary:#1a365d; --primary-mid:#2b6cb0; --accent:#3182ce; --accent-light:#63b3ed;
+    --positive:#2f855a; --positive-bg:#c6f6d5; --negative:#c53030; --negative-bg:#fed7d7;
+    --neutral:#b7791f; --neutral-bg:#fefcbf; --purple:#6b46c1;
+    --bg:#f7fafc; --card:#ffffff; --text:#1a202c; --muted:#718096; --border:#e2e8f0;
+  }
+  body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color:var(--text); overflow:hidden; }
+
+  /* Slides */
+  .slide { display:none; width:100vw; height:100vh; padding:40px 56px 56px; position:relative; overflow:hidden; flex-direction:column; }
+  .slide.active { display:flex; }
+
+  /* Cover */
+  .cover { background:linear-gradient(135deg,#1a365d 0%,#2b6cb0 50%,#3182ce 100%); color:#fff; justify-content:center; align-items:center; text-align:center; }
+  .cover .tag { font-size:.85em; letter-spacing:3px; font-weight:600; opacity:.5; margin-bottom:40px; text-transform:uppercase; }
+  .cover h1 { font-size:3em; font-weight:800; letter-spacing:-1px; line-height:1.15; margin-bottom:20px; }
+  .cover h2 { font-size:1.3em; font-weight:300; opacity:.75; max-width:600px; }
+  .cover .meta { font-size:.85em; opacity:.4; margin-top:40px; }
+
+  /* Section divider */
+  .divider { background:linear-gradient(135deg,#1a365d,#2b6cb0); color:#fff; justify-content:center; align-items:center; text-align:center; }
+  .divider h1 { font-size:2.6em; font-weight:800; margin-bottom:8px; }
+  .divider p { font-size:1.15em; font-weight:300; opacity:.6; max-width:500px; }
+  .divider .num { font-size:6em; font-weight:800; opacity:.08; position:absolute; top:20px; right:60px; }
+
+  /* Content slide */
+  .content { background:var(--bg); }
+  .topbar { position:absolute; top:0; left:0; right:0; height:4px; background:linear-gradient(90deg,var(--primary),var(--accent)); }
+
+  /* Action title */
+  .action-title {
+    font-size:1.35em; font-weight:700; color:var(--primary); line-height:1.35;
+    margin-bottom:20px; max-width:85%;
+  }
+  .action-title span { color:var(--accent); }
+
+  /* Body layouts */
+  .body { flex:1; display:flex; gap:24px; min-height:0; }
+  .body-col { display:flex; flex-direction:column; gap:16px; }
+  .body-left { flex:3; }
+  .body-right { flex:2; }
+  .body-equal > * { flex:1; }
+
+  /* Cards */
+  .card {
+    background:var(--card); border-radius:10px; padding:20px; border:1px solid var(--border);
+    box-shadow:0 1px 3px rgba(0,0,0,.06); position:relative;
+  }
+  .card canvas { width:100%!important; }
+  .card-title { font-size:.8em; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
+
+  /* Narrative block */
+  .narrative {
+    font-size:.88em; line-height:1.65; color:#2d3748;
+  }
+  .narrative p { margin-bottom:10px; }
+  .narrative strong { color:var(--primary); }
+  .narrative .num { font-weight:700; color:var(--accent); }
+
+  /* Insight callout */
+  .insight {
+    border-radius:8px; padding:14px 18px; font-size:.85em; line-height:1.5;
+    display:flex; gap:10px; align-items:flex-start;
+  }
+  .insight .icon { font-size:1.2em; flex-shrink:0; margin-top:1px; }
+  .insight-blue { background:#ebf8ff; border-left:4px solid var(--accent); color:#2a4365; }
+  .insight-green { background:#f0fff4; border-left:4px solid var(--positive); color:#22543d; }
+  .insight-red { background:#fff5f5; border-left:4px solid var(--negative); color:#742a2a; }
+  .insight-yellow { background:#fffff0; border-left:4px solid var(--neutral); color:#744210; }
+
+  /* KPI row */
+  .kpi-row { display:flex; gap:16px; }
+  .kpi { background:var(--card); border-radius:10px; padding:16px 20px; border:1px solid var(--border); text-align:center; flex:1; }
+  .kpi .val { font-size:1.9em; font-weight:800; line-height:1.1; }
+  .kpi .lbl { font-size:.75em; color:var(--muted); margin-top:6px; font-weight:500; }
+  .kpi .sub { font-size:.7em; color:var(--muted); margin-top:2px; }
+  .val-blue { color:var(--accent); } .val-green { color:var(--positive); }
+  .val-red { color:var(--negative); } .val-yellow { color:var(--neutral); }
+  .val-purple { color:var(--purple); }
+
+  /* Table */
+  table { width:100%; border-collapse:collapse; font-size:.8em; }
+  th { background:var(--primary); color:#fff; padding:8px 12px; text-align:left; font-weight:600; }
+  td { padding:7px 12px; border-bottom:1px solid var(--border); }
+  tr:nth-child(even) { background:#f8fafc; }
+  .tag-ok { background:var(--positive-bg); color:#276749; padding:2px 8px; border-radius:10px; font-size:.8em; font-weight:600; }
+  .tag-bad { background:var(--negative-bg); color:#9b2c2c; padding:2px 8px; border-radius:10px; font-size:.8em; font-weight:600; }
+
+  /* Source */
+  .source { position:absolute; bottom:16px; left:56px; font-size:.68em; color:#a0aec0; }
+  .source-right { right:56px; left:auto; }
+
+  /* Bullet list */
+  .blist { list-style:none; }
+  .blist li { padding:8px 12px; margin-bottom:6px; border-radius:6px; font-size:.85em; display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--border); }
+  .dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+
+  /* Nav */
+  .nav { position:fixed; bottom:20px; right:32px; z-index:100; display:flex; gap:6px; align-items:center; }
+  .nav button { background:var(--primary); color:#fff; border:none; padding:8px 16px; border-radius:6px; font-size:.85em; cursor:pointer; font-weight:600; }
+  .nav button:hover { background:var(--accent); }
+  .nav .ct { font-size:.8em; color:var(--muted); min-width:50px; text-align:center; }
+
+  /* Helpers */
+  .flex-1 { flex:1; min-height:0; } .flex-col { display:flex; flex-direction:column; } .gap-12 { gap:12px; } .gap-16 { gap:16px; }
+  .mt-auto { margin-top:auto; } .mb-12 { margin-bottom:12px; }
+</style>
+</head>
+<body>
+
+<!-- ============ SLIDE 1: COVER ============ -->
+<div class="slide cover active" id="s1">
+  <div class="tag">BALDECASH</div>
+  <h1>Analisis de Comentarios<br>en Redes Sociales</h1>
+  <h2>148 comentarios de usuarios analizados en Facebook e Instagram entre Enero y Agosto 2026</h2>
+  <div class="meta">Agosto 2026</div>
+</div>
+
+<!-- ============ SLIDE 2: EXECUTIVE SUMMARY ============ -->
+<div class="slide content" id="s2">
+  <div class="topbar"></div>
+  <div class="action-title">4 de cada 10 comentarios son consultas de compra, pero <span>1 de cada 3 queda sin respuesta</span></div>
+  <div class="body" style="gap:20px">
+    <div class="body-col body-left">
+      <div class="kpi-row mb-12">
+        <div class="kpi"><div class="val val-blue">148</div><div class="lbl">Comentarios de usuarios</div><div class="sub">84 posts analizados</div></div>
+        <div class="kpi"><div class="val val-blue">40.5%</div><div class="lbl">Son consultas de compra</div><div class="sub">60 leads potenciales</div></div>
+        <div class="kpi"><div class="val val-yellow">63.5%</div><div class="lbl">Tasa de respuesta</div><div class="sub">Solo en Facebook</div></div>
+        <div class="kpi"><div class="val val-red">13</div><div class="lbl">Comentarios negativos</div><div class="sub">8 sin respuesta, 1 logistica</div></div>
+      </div>
+      <div class="card flex-1" style="display:flex;align-items:center;justify-content:center;">
+        <canvas id="chartExecDonut" style="max-height:280px"></canvas>
+      </div>
+    </div>
+    <div class="body-col body-right">
+      <div class="narrative" style="flex:1">
+        <p>Entre enero y agosto 2026, BaldeCash recibio <strong>148 comentarios de usuarios</strong> en Facebook e Instagram. El analisis revela tres hallazgos principales:</p>
+        <p><strong>1. Alta intencion de compra.</strong> El <span class="num">40.5%</span> de los comentarios son consultas directas: preguntan por precio, requisitos, disponibilidad o dicen "me interesa". Esto posiciona a las RRSS como un canal de generacion de leads activo, no solo de branding.</p>
+        <p><strong>2. Brecha en atencion.</strong> Solo el <span class="num">63.5%</span> de los comentarios en Facebook reciben respuesta de BaldeCash. El <span class="num">36.5%</span> restante — incluyendo consultas de compra — queda sin atender. Con un ticket promedio de ~USD 500, cada consulta ignorada tiene costo de oportunidad directo.</p>
+        <p><strong>3. Los negativos son evitables.</strong> De los 13 comentarios negativos (8.8%), 8 son sobre <strong>demora o falta de respuesta</strong>, 1 queja de pago no registrado, 1 devolucion por falla, 1 queja logistica, 1 falla web y 1 desconfianza en precio. El patron dominante es operativo: velocidad de atencion.</p>
+      </div>
+      <div class="insight insight-blue">
+        <div class="icon">&#9656;</div>
+        <div><strong>Implicacion:</strong> Mejorar la tasa de respuesta a 90%+ y reducir el tiempo de atencion a &lt;2 horas podria convertir las RRSS en un canal de acquisition medible, no solo de awareness.</div>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: Comentarios FB (Graph API) + IG (Data Export) | Ene-Ago 2026 | n=148 usuarios</div>
+</div>
+
+<!-- ============ SLIDE 3: SECTION ============ -->
+<div class="slide divider" id="s3">
+  <div class="num">01</div>
+  <h1>Intencion del Comentario</h1>
+  <p>Que buscan los usuarios cuando interactuan con BaldeCash</p>
+</div>
+
+<!-- ============ SLIDE 4: INTENCION ============ -->
+<div class="slide content" id="s4">
+  <div class="topbar"></div>
+  <div class="action-title">El <span>40.5%</span> de los comentarios son señales directas de intencion de compra — el canal de RRSS funciona como generador de leads</div>
+  <div class="body">
+    <div class="body-col body-left">
+      <div class="card flex-1">
+        <canvas id="chartIntBar"></canvas>
+      </div>
+      <div class="insight insight-blue">
+        <div class="icon">&#9656;</div>
+        <div><strong>Lectura:</strong> La proporcion de consultas de compra se mantiene estable entre 27-66% mensual. No depende de campañas puntuales: es comportamiento organico de la audiencia. El pico de abril (39.3%) coincide con inicio de ciclo universitario.</div>
+      </div>
+    </div>
+    <div class="body-col body-right">
+      <div class="narrative">
+        <p>Se clasifico cada comentario en 5 categorias basadas en la intencion del usuario:</p>
+        <p><strong>Consulta de compra (40.5%)</strong> — Preguntan por precio, cuotas, requisitos, disponibilidad, o expresan interes directo. Son leads que esperan una respuesta para avanzar en el funnel.</p>
+        <p style="background:#ebf8ff;padding:6px 10px;border-radius:4px;font-size:.82em;color:#2a4365;margin:-4px 0 8px;font-style:italic">"Informacion, soy estudiante de la UPN" &nbsp;|&nbsp; "Precio laptop" &nbsp;|&nbsp; "Quiero uno para mi hija, esta iniciando secundaria"</p>
+        <p><strong>Engagement (23%)</strong> — Reacciones a contenido tipo humor o memes: emojis, risas, tags a amigos. Generan alcance pero bajo valor transaccional.</p>
+        <p style="background:#faf5ff;padding:6px 10px;border-radius:4px;font-size:.82em;color:#553c9a;margin:-4px 0 8px;font-style:italic">"Yo deseo" &nbsp;|&nbsp; "Donde quedan" &nbsp;|&nbsp; "Algun catalogo"</p>
+        <p><strong>Queja operativa (6.1%)</strong> — Reclamos sobre demora en respuesta o evaluacion. El usuario ya inicio un proceso y no recibio seguimiento.</p>
+        <p style="background:#fff5f5;padding:6px 10px;border-radius:4px;font-size:.82em;color:#742a2a;margin:-4px 0 8px;font-style:italic">"Demoran demasiado para una evaluacion y no se siente confiable" &nbsp;|&nbsp; "No responden" &nbsp;|&nbsp; "El tramite lo hacen larga"</p>
+        <p><strong>Testimonio (2%)</strong> — Clientes confirmando experiencia o preguntando por confiabilidad. Volumen bajo que representa una oportunidad de incentivo.</p>
+        <p style="background:#f0fff4;padding:6px 10px;border-radius:4px;font-size:.82em;color:#22543d;margin:-4px 0 8px;font-style:italic">"Son confiables? :(" &nbsp;|&nbsp; "Alguien ya compro aqui?"</p>
+        <p><strong>Otro (28.4%)</strong> — Comentarios genericos, tags, o textos fuera de las categorias anteriores.</p>
+        <p style="background:#f7fafc;padding:6px 10px;border-radius:4px;font-size:.82em;color:#4a5568;margin:-4px 0 8px;font-style:italic">"Solo estudiantes, deseo para trabajar" &nbsp;|&nbsp; "Y para arquitectura" &nbsp;|&nbsp; "Numero para comunicarme"</p>
+      </div>
+      <div class="insight insight-green mt-auto">
+        <div class="icon">&#9656;</div>
+        <div><strong>Oportunidad:</strong> Los 60 comentarios de consulta de compra son leads calificados por intencion. Si el 50% convierte (historico de WhatsApp), representan ~30 desembolsos potenciales x USD 500 = <strong>USD 15,000</strong> en originacion solo por RRSS en 8 meses.</div>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: Clasificacion por keywords sobre 148 comentarios de usuarios | Ene-Ago 2026</div>
+</div>
+
+<!-- ============ SLIDE 5: INTENCION MENSUAL ============ -->
+<div class="slide content" id="s5">
+  <div class="topbar"></div>
+  <div class="action-title">Abril y mayo concentran el mayor volumen de consultas, alineado con el <span>inicio del ciclo academico</span></div>
+  <div class="body">
+    <div class="body-col" style="flex:3">
+      <div class="card flex-1">
+        <canvas id="chartIntMensual"></canvas>
+      </div>
+    </div>
+    <div class="body-col" style="flex:2">
+      <div class="kpi-row">
+        <div class="kpi"><div class="val val-blue">13</div><div class="lbl">Consultas en mayo</div><div class="sub">Pico del periodo</div></div>
+        <div class="kpi"><div class="val val-red">4</div><div class="lbl">Quejas en abril</div><div class="sub">Pico de quejas</div></div>
+      </div>
+      <div class="narrative" style="flex:1">
+        <p>El volumen de comentarios sigue un patron estacional claro:</p>
+        <p><strong>Ene-Feb:</strong> Volumen bajo (5-12 comentarios). La audiencia esta en vacaciones. Las consultas son esporadicas.</p>
+        <p><strong>Mar-May:</strong> El volumen se triplica (15-37 comentarios). Coincide con inicio de clases en institutos y universidades — el publico objetivo de BaldeCash activa su necesidad de equipos.</p>
+        <p><strong>Jun-Ago:</strong> Baja a 15-18 comentarios. Periodo inter-ciclo. El engagement se mantiene por contenido de humor pero las consultas de compra bajan.</p>
+        <p><strong>Abril es critico:</strong> concentra el pico de consultas (11) pero tambien el pico de quejas (4). El equipo no escalo la atencion al ritmo de la demanda.</p>
+      </div>
+      <div class="insight insight-yellow">
+        <div class="icon">&#9656;</div>
+        <div><strong>Accion:</strong> Para el proximo ciclo (Mar-May 2027), reforzar la capacidad de respuesta en RRSS antes del pico. Considerar respuestas automatizadas para las preguntas frecuentes (precio, requisitos, link de postulacion).</div>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: Comentarios FB + IG clasificados por intencion | Ene-Ago 2026 | n=148</div>
+</div>
+
+<!-- ============ SLIDE 6: SECTION ============ -->
+<div class="slide divider" id="s6">
+  <div class="num">02</div>
+  <h1>Tasa de Respuesta</h1>
+  <p>La brecha entre demanda de atencion y capacidad de respuesta</p>
+</div>
+
+<!-- ============ SLIDE 7: TASA RESPUESTA ============ -->
+<div class="slide content" id="s7">
+  <div class="topbar"></div>
+  <div class="action-title">El <span>36.5%</span> de los comentarios en Facebook no recibe respuesta — la brecha se amplifica en los meses de mayor demanda</div>
+  <div class="body">
+    <div class="body-col" style="flex:3">
+      <div class="card flex-1">
+        <canvas id="chartTasa"></canvas>
+      </div>
+      <div class="insight insight-red">
+        <div class="icon">&#9656;</div>
+        <div><strong>Dato critico:</strong> En agosto, solo 2 de 7 comentarios fueron respondidos (28.6%). La tendencia es decreciente: la tasa de respuesta paso de 66.7% en enero a 28.6% en agosto. Si no se corrige, la percepcion negativa crecera proporcionalmente.</div>
+      </div>
+    </div>
+    <div class="body-col" style="flex:2">
+      <div class="kpi-row mb-12">
+        <div class="kpi"><div class="val val-green">33</div><div class="lbl">Respondidos</div></div>
+        <div class="kpi"><div class="val val-red">19</div><div class="lbl">Sin respuesta</div></div>
+      </div>
+      <div class="narrative" style="flex:1">
+        <p>De los <strong>52 comentarios de usuarios en Facebook</strong> (excluyendo respuestas de BaldeCash), solo 33 recibieron respuesta.</p>
+        <p><strong>Por que importa:</strong> Un comentario publico sin respuesta no solo pierde al lead individual — es visible para todos los visitantes de la pagina. Un potencial cliente que ve "No responden" seguido de silencio interpreta que la empresa no es confiable.</p>
+        <p><strong>El patron es claro:</strong></p>
+        <ul class="blist">
+          <li><span class="dot" style="background:var(--positive)"></span>Ene-Mar: Tasa aceptable (60-67%)</li>
+          <li><span class="dot" style="background:var(--neutral)"></span>Abr-May: Baja por pico de volumen (58-62%)</li>
+          <li><span class="dot" style="background:var(--negative)"></span>Jun-Ago: Cae a 29-40%</li>
+        </ul>
+        <p style="margin-top:8px">La caida en jun-ago sugiere que no es un problema de volumen (hay menos comentarios) sino de <strong>proceso</strong>: nadie esta monitoreando los comentarios de forma sistematica.</p>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: Comentarios FB con match de respuesta por comment_id | Ene-Ago 2026 | n=52 comentarios de usuarios FB</div>
+</div>
+
+<!-- ============ SLIDE 8: SECTION ============ -->
+<div class="slide divider" id="s8">
+  <div class="num">03</div>
+  <h1>Sentimiento</h1>
+  <p>Que percepcion generan las interacciones con la marca</p>
+</div>
+
+<!-- ============ SLIDE 9: SENTIMIENTO ============ -->
+<div class="slide content" id="s9">
+  <div class="topbar"></div>
+  <div class="action-title">El <span>8.8%</span> de los comentarios son negativos — 8 de 13 son sobre falta de respuesta, el resto son quejas puntuales sobre logistica, web, pagos y desconfianza</div>
+  <div class="body">
+    <div class="body-col" style="flex:3">
+      <div class="card flex-1">
+        <canvas id="chartSentMensual"></canvas>
+      </div>
+    </div>
+    <div class="body-col" style="flex:2">
+      <div class="kpi-row mb-12">
+        <div class="kpi"><div class="val val-green">13.5%</div><div class="lbl">Positivo</div><div class="sub">20 comentarios</div></div>
+        <div class="kpi"><div class="val val-red">8.8%</div><div class="lbl">Negativo</div><div class="sub">13 comentarios</div></div>
+      </div>
+      <div class="narrative" style="flex:1">
+        <p><strong>Sobre el 80.4% neutro:</strong> La mayoria de comentarios en RRSS de una fintech son transaccionales, no emocionales. Un usuario que pregunta "Cuanto cuesta la laptop HP?" no expresa sentimiento — expresa intencion de compra. Este es un comportamiento normal en cuentas comerciales B2C.</p>
+        <p><strong>Lo relevante es lo negativo:</strong> Los 13 comentarios negativos (8.8%) se agrupan en 5 temas:</p>
+        <ul class="blist">
+          <li><span class="dot" style="background:var(--negative)"></span><strong>Sin respuesta / demora (8):</strong> "No responden", "Jamas se dignan a responder", "Tengo 6 numeros y no responden"</li>
+          <li><span class="dot" style="background:var(--neutral)"></span><strong>Desconfianza (2):</strong> "Es una estafa ese precio" y "Son confiables? :("</li>
+          <li><span class="dot" style="background:var(--neutral)"></span><strong>Logistica (1):</strong> "Una tonteria el servicio logistico, llevo una semana y entrega fallida 3 veces"</li>
+          <li><span class="dot" style="background:var(--neutral)"></span><strong>Pago/devolucion (2):</strong> Pago no registrado y devolucion por fallas tecnicas</li>
+        </ul>
+        <p style="margin-top:8px"><strong>Abril concentra 5 de los 13 negativos</strong>, coincidiendo con el pico de demanda por inicio de ciclo.</p>
+      </div>
+      <div class="insight insight-green">
+        <div class="icon">&#9656;</div>
+        <div><strong>Lectura:</strong> El producto core no genera fricciones masivas. El punto de dolor dominante es la velocidad de atencion (62% de negativos). Pero hay señales nuevas a monitorear: 1 queja logistica seria, 1 devolucion por falla tecnica y 2 comentarios de desconfianza. Estos requieren seguimiento individual, no solo SLAs de respuesta.</div>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: Clasificacion por keywords (espanol) sobre 148 comentarios | Positivo: agradecimiento, satisfaccion | Negativo: queja, reclamo, demora</div>
+</div>
+
+<!-- ============ SLIDE 10: NEGATIVOS ============ -->
+<div class="slide content" id="s10">
+  <div class="topbar"></div>
+  <div class="action-title">8 de 13 comentarios negativos comparten un patron: <span>"envie solicitud y no responden"</span> — los 5 restantes son logistica, web, pagos y desconfianza</div>
+  <div class="body">
+    <div class="body-col" style="flex:1">
+      <div class="card flex-1" style="overflow:auto">
+        <table>
+          <thead><tr><th>Fecha</th><th>Comentario</th><th>Tema</th><th>Respondido</th></tr></thead>
+          <tbody>
+            <tr><td>05 Ene</td><td>Tengo una queja sobre un pago que no me han considerado y que si se ha hecho</td><td>Pago no registrado</td><td><span class="tag-ok">Si</span></td></tr>
+            <tr><td>20 Mar</td><td>En cuanto tiempo se demoran para entregar la laptop al domicilio?</td><td>Demora entrega</td><td><span class="tag-ok">Si</span></td></tr>
+            <tr><td>04 Abr</td><td>No responden</td><td>Sin respuesta</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>15 Abr</td><td>Desde el 25 que mi hijo envio su info y jamas se dignan a responder, unos maleducados</td><td>Sin respuesta</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>18 Abr</td><td>Demoran demasiado para una evaluacion y hasta no se siente confiable</td><td>Demora evaluacion</td><td><span class="tag-ok">Si</span></td></tr>
+            <tr><td>19 Abr</td><td>Es una estafa ese precio, no caigan</td><td>Desconfianza precio</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>27 Abr</td><td>Su web no funciona</td><td>Falla web</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>12 May</td><td>El tramite lo hacen larga. Y no contestan el WhatsApp</td><td>Tramite + sin respuesta</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>26 May</td><td>Quiero hacer la devolucion de la laptop por fallas tecnicas</td><td>Devolucion por falla</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>08 Jul</td><td>Una tonteria el servicio logistico, llevo una semana y entrega fallida 3 veces</td><td>Queja logistica</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>02 Ago</td><td>Son confiables? :(</td><td>Desconfianza</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>07 Ago</td><td>Tengo 6 numeros de BaldeCash incluido este y no responden</td><td>Sin respuesta (reincidente)</td><td><span class="tag-bad">No</span></td></tr>
+            <tr><td>10 Ago</td><td>Envie una solicitud y no responden</td><td>Sin respuesta</td><td><span class="tag-bad">No</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><div class="val val-red">10 de 13</div><div class="lbl">No fueron respondidos</div></div>
+        <div class="kpi"><div class="val val-red">62%</div><div class="lbl">Sin respuesta / demora</div></div>
+        <div class="kpi"><div class="val val-yellow">38%</div><div class="lbl">Logistica, web, pagos, desconfianza</div></div>
+      </div>
+    </div>
+    <div class="body-col" style="flex:0 0 320px">
+      <div class="narrative" style="flex:1">
+        <p><strong>El agravante:</strong> 10 de los 13 comentarios negativos <strong>no recibieron respuesta</strong>. Esto crea un ciclo vicioso:</p>
+        <p>1. Usuario postula y no recibe respuesta<br>
+        2. Comenta en RRSS expresando frustracion<br>
+        3. BaldeCash tampoco responde el comentario publico<br>
+        4. Otros usuarios ven la queja sin respuesta<br>
+        5. Percepcion de falta de seriedad se amplifica</p>
+        <p style="margin-top:12px"><strong>Temporalidad:</strong> Los negativos aparecen en clusters — 3 en abril (semana de pico), luego casos aislados en mayo, julio y agosto. Mas alla de la demora, aparecen quejas nuevas: <strong>logistica</strong> ("llevo una semana, entrega fallida 3 veces"), <strong>devolucion</strong> por fallas tecnicas, <strong>pago no registrado</strong>, <strong>web caida</strong> y <strong>desconfianza</strong> en precios. Cada tipo requiere respuesta diferente: la logistica es operativa, la desconfianza se combate con social proof, la web es un bug.</p>
+      </div>
+      <div class="insight insight-red mt-auto">
+        <div class="icon">&#9656;</div>
+        <div><strong>Accion inmediata:</strong> Responder los comentarios negativos pendientes hoy. Una respuesta tardia es mejor que ninguna. Implementar alerta automatica cuando un comentario contenga "no responden", "demora" o "no contestan".</div>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: 9 comentarios clasificados como negativos por keywords de queja | Verificacion manual de respuesta por comment_id</div>
+</div>
+
+<!-- ============ SLIDE 10b: POSITIVOS ============ -->
+<div class="slide content" id="s10b">
+  <div class="topbar"></div>
+  <div class="action-title">Los comentarios positivos son <span>testimonios reales de clientes</span> — el social proof mas valioso que BaldeCash tiene y no esta aprovechando</div>
+  <div class="body">
+    <div class="body-col" style="flex:1">
+      <div class="kpi-row" style="margin-bottom:12px">
+        <div class="kpi"><div class="val val-green">20</div><div class="lbl">Comentarios positivos</div><div class="sub">13.5% del total</div></div>
+        <div class="kpi"><div class="val val-green">5</div><div class="lbl">Testimonios de entrega</div><div class="sub">Clientes confirmados</div></div>
+        <div class="kpi"><div class="val val-yellow">2%</div><div class="lbl">% testimonios del total</div><div class="sub">Oportunidad de crecimiento</div></div>
+      </div>
+      <div class="card" style="overflow:auto;flex:1">
+        <div class="card-title">Comentarios positivos destacados</div>
+        <table>
+          <thead><tr><th>Fecha</th><th>Comentario</th><th>Tipo</th></tr></thead>
+          <tbody>
+            <tr style="background:#f0fff4"><td>27 Feb</td><td>Muchas gracias BaldeCash por haberme entregado mi laptop nueva hasta Villa Maria del Triunfo. AGRADECIDA con los Asesores, el Courier y ustedes.</td><td><span class="tag-ok">Testimonio entrega</span></td></tr>
+            <tr><td>03 Mar</td><td>Hay que tener paciencia para el proceso y seguir todos los pasos que piden para lograrlo</td><td><span class="tag-ok">Validacion proceso</span></td></tr>
+            <tr><td>20 May</td><td>He pedido esta laptop, lo cual me llego el dia 14/05/26</td><td><span class="tag-ok">Confirmacion entrega</span></td></tr>
+            <tr><td>06 Abr</td><td>Entendemos totalmente tu desconfianza, es algo muy valido hoy en dia</td><td><span class="tag-ok">Empatia</span></td></tr>
+            <tr><td>23 Feb</td><td>Consideren contenido sobre laptops para arquitectura</td><td><span class="tag-ok">Engagement constructivo</span></td></tr>
+            <tr><td>22 Jun</td><td>&#10084;&#65039;&#10084;&#65039;&#10084;&#65039;</td><td><span class="tag-ok">Apoyo emocional</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="body-col" style="flex:0 0 340px">
+      <div class="narrative" style="flex:1">
+        <p><strong>El comentario estrella:</strong> Una clienta en Villa Maria del Triunfo agradece publicamente la entrega de su laptop, mencionando a los asesores y al courier. Este tipo de comentario vale mas que cualquier anuncio pagado — es social proof autentico.</p>
+        <p><strong>Otro caso valioso:</strong> Un usuario valida el proceso diciendo "hay que tener paciencia y seguir todos los pasos". Esto contrarresta directamente las quejas de desconfianza.</p>
+        <p><strong>El problema:</strong> Solo el <strong>2% de los comentarios son testimonios</strong>. BaldeCash tiene miles de clientes satisfechos pero casi ninguno comenta. No existe un mecanismo para incentivar reviews post-entrega.</p>
+        <p><strong>Contraste con negativos:</strong> Los 13 negativos estan ahi porque el usuario frustrado busca activamente donde quejarse. Los satisfechos simplemente usan su equipo y siguen adelante. Sin incentivo, el ratio negativo/positivo visible sera siempre desfavorable.</p>
+      </div>
+      <div class="insight insight-green mt-auto">
+        <div class="icon">&#9656;</div>
+        <div><strong>Accion:</strong> Implementar un mensaje automatico post-entrega (WhatsApp o email, dia 7) pidiendo al cliente que comparta su experiencia en FB/IG. Ofrecer un incentivo simple: sorteo mensual entre quienes comenten. Meta: subir testimonios de 2% a 10% de los comentarios.</div>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: 20 comentarios clasificados como positivos por keywords de satisfaccion y emojis positivos | Ene-Ago 2026</div>
+</div>
+
+<!-- ============ SLIDE 11: SECTION ============ -->
+<div class="slide divider" id="s11">
+  <div class="num">04</div>
+  <h1>Engagement por Contenido</h1>
+  <p>Que tipo de publicacion genera mas interaccion y mas leads</p>
+</div>
+
+<!-- ============ SLIDE 12: ENGAGEMENT ============ -->
+<div class="slide content" id="s12">
+  <div class="topbar"></div>
+  <div class="action-title">Los posts de <span>producto generan 2x mas consultas de compra</span> que cualquier otro tipo de contenido</div>
+  <div class="body">
+    <div class="body-col" style="flex:3">
+      <div class="card flex-1">
+        <canvas id="chartEng"></canvas>
+      </div>
+      <div class="insight insight-blue">
+        <div class="icon">&#9656;</div>
+        <div><strong>Paradoja del humor:</strong> Los reels de humor/meme generan mas views y alcance (observable en metricas de IG), pero el menor ratio de comentarios accionables (0.9/post vs 2.4 en promos). Sirven para awareness, no para conversion. El mix ideal es 60% producto/promo + 40% humor/engagement.</div>
+      </div>
+    </div>
+    <div class="body-col" style="flex:2">
+      <div class="card" style="overflow:auto">
+        <div class="card-title">Metricas por tipo de publicacion</div>
+        <table>
+          <thead><tr><th>Tipo</th><th>Posts</th><th>Coment.</th><th>Prom/Post</th><th>Consultas</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Producto</strong></td><td>34</td><td>69</td><td>2.0</td><td><strong>27</strong></td></tr>
+            <tr><td><strong>Promo/Sorteo</strong></td><td>14</td><td>34</td><td><strong>2.4</strong></td><td>14</td></tr>
+            <tr><td>Otro</td><td>17</td><td>27</td><td>1.6</td><td>15</td></tr>
+            <tr><td>Humor/Meme</td><td>15</td><td>14</td><td>0.9</td><td>3</td></tr>
+            <tr><td>Testimonio</td><td>4</td><td>4</td><td>1.0</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="narrative" style="flex:1">
+        <p><strong>Posts de producto</strong> (fotos/videos de laptops, tablets, iPhones) son el motor de leads: generan <span class="num">27 consultas de compra</span> — el 45% de todas las consultas con solo el 40% de los posts.</p>
+        <p><strong>Promos y sorteos</strong> tienen el ratio mas alto de engagement (2.4 comentarios/post) y generan 14 consultas. El sorteo de laptop UCV fue el post individual con mas interaccion.</p>
+        <p><strong>Posts de testimonio</strong> son los menos frecuentes (4 posts) y generan poco volumen. Sin embargo, son los mas valiosos para social proof. Aumentar este tipo de contenido podria mejorar la conversion de consultas a postulaciones.</p>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: 84 posts FB clasificados por contenido | Comentarios asociados por post_id | Ene-Ago 2026</div>
+</div>
+
+<!-- ============ SLIDE 13: VOLUMEN ============ -->
+<div class="slide content" id="s13">
+  <div class="topbar"></div>
+  <div class="action-title">El volumen de comentarios sigue un patron estacional con pico en <span>mayo (semana 22: 19 comentarios)</span> y valle en junio-julio</div>
+  <div class="body">
+    <div class="body-col" style="flex:1">
+      <div class="card flex-1">
+        <canvas id="chartVolumen"></canvas>
+      </div>
+      <div style="display:flex;gap:16px">
+        <div class="insight insight-blue" style="flex:1">
+          <div class="icon">&#9656;</div>
+          <div><strong>Estacionalidad:</strong> El ciclo academico peruano (Mar-Jul, Ago-Dic) marca los picos. Semana 22 (mayo) coincide con examenes parciales y la necesidad urgente de equipos. Semana 16 (abril) con el rush de inicio de ciclo.</div>
+        </div>
+        <div class="insight insight-yellow" style="flex:1">
+          <div class="icon">&#9656;</div>
+          <div><strong>Correlacion con posting:</strong> Las semanas con mas posts de producto y promo generan mas comentarios. No es solo estacionalidad — la frecuencia de publicacion amplifica el volumen. En semanas con 0-1 posts, los comentarios caen a 1-2.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: Comentarios por semana ISO | Posts FB publicados por semana | Ene-Ago 2026</div>
+</div>
+
+<!-- ============ SLIDE 14: SECTION ============ -->
+<div class="slide divider" id="s14">
+  <div class="num">05</div>
+  <h1>Conclusiones</h1>
+  <p>Hallazgos accionables y proximos pasos</p>
+</div>
+
+<!-- ============ SLIDE 15: CONCLUSIONES ============ -->
+<div class="slide content" id="s15">
+  <div class="topbar"></div>
+  <div class="action-title">Las RRSS de BaldeCash generan demanda real — el cuello de botella es la <span>capacidad de respuesta, no la percepcion de marca</span></div>
+  <div class="body">
+    <div class="body-col" style="flex:1">
+      <div style="display:flex;gap:16px;margin-bottom:16px">
+        <div style="flex:1">
+          <div class="card-title" style="color:var(--positive);font-size:.9em;font-weight:700;margin-bottom:10px">LO QUE FUNCIONA</div>
+          <ul class="blist">
+            <li><span class="dot" style="background:var(--positive)"></span><strong>Sin quejas sobre producto:</strong> ninguno de los 148 comentarios cuestiona calidad del equipo ni proceso de entrega</li>
+            <li><span class="dot" style="background:var(--positive)"></span><strong>40.5% son leads:</strong> la audiencia organica tiene intencion de compra, no solo consumo de contenido</li>
+            <li><span class="dot" style="background:var(--positive)"></span><strong>Posts de producto convierten:</strong> 27 consultas directas desde 34 posts — ratio de 0.8 leads/post</li>
+            <li><span class="dot" style="background:var(--positive)"></span><strong>Estacionalidad predecible:</strong> picos mapeados al ciclo academico, lo que permite planificar recursos</li>
+          </ul>
+        </div>
+        <div style="flex:1">
+          <div class="card-title" style="color:var(--negative);font-size:.9em;font-weight:700;margin-bottom:10px">LO QUE DEBE CORREGIRSE</div>
+          <ul class="blist">
+            <li><span class="dot" style="background:var(--negative)"></span><strong>Tasa de respuesta 63.5%:</strong> baja a 29% en agosto. Tendencia decreciente en los ultimos 3 meses</li>
+            <li><span class="dot" style="background:var(--negative)"></span><strong>10 de 13 quejas sin responder:</strong> el silencio ante quejas publicas amplifica el daño reputacional</li>
+            <li><span class="dot" style="background:var(--negative)"></span><strong>Sin proceso de monitoreo:</strong> la caida en meses de bajo volumen indica falta de rutina, no de capacidad</li>
+            <li><span class="dot" style="background:var(--negative)"></span><strong>Solo 2% testimonios:</strong> falta de social proof de clientes satisfechos limita la conversion organica</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="background:linear-gradient(135deg,#ebf8ff,#e6fffa);border:2px solid var(--accent)">
+        <div class="card-title" style="color:var(--primary)">PROXIMOS PASOS RECOMENDADOS</div>
+        <table style="font-size:.82em">
+          <thead><tr><th style="background:var(--accent)">#</th><th style="background:var(--accent)">Accion</th><th style="background:var(--accent)">Impacto esperado</th><th style="background:var(--accent)">Esfuerzo</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td><strong>SLA de respuesta:</strong> responder consultas de compra en &lt;1h y quejas en &lt;2h durante horario laboral</td><td>Tasa de respuesta a 90%+, eliminacion de quejas por "no responden"</td><td>Bajo</td></tr>
+            <tr><td>2</td><td><strong>Respuestas automatizadas:</strong> configurar auto-reply con link de postulacion y WhatsApp para comentarios con keywords de compra</td><td>Reduccion de tiempo de primera respuesta a &lt;5 min</td><td>Medio</td></tr>
+            <tr><td>3</td><td><strong>Campaña de testimonios:</strong> pedir a clientes satisfechos que comenten su experiencia post-entrega</td><td>Social proof visible que mejora conversion de visitantes a leads</td><td>Bajo</td></tr>
+            <tr><td>4</td><td><strong>Refuerzo pre-ciclo:</strong> incrementar posts de producto y promo 3 semanas antes del inicio de ciclo (Mar y Ago)</td><td>Captura de demanda estacional con mayor volumen de leads</td><td>Bajo</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="source">Fuente: Analisis consolidado de 148 comentarios en FB + IG | Ene-Ago 2026 | Preparado por BaldeCash Analytics</div>
+</div>
+
+<!-- ============ SLIDE 16: CIERRE ============ -->
+<div class="slide cover" id="s16">
+  <div class="tag">BALDECASH</div>
+  <h1>Gracias</h1>
+  <h2>148 comentarios &middot; 84 posts &middot; 8 meses &middot; 17 slides<br>Facebook & Instagram | 2026</h2>
+  <div class="meta">Contacto: Miguel Zavala</div>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+  <button onclick="prev()">&larr;</button>
+  <span class="ct" id="ct">1 / 16</span>
+  <button onclick="next()">&rarr;</button>
+</div>
+
+<script>
+let cur=0;const ss=document.querySelectorAll('.slide'),tot=ss.length;
+function show(n){ss[cur].classList.remove('active');cur=((n%tot)+tot)%tot;ss[cur].classList.add('active');document.getElementById('ct').textContent=(cur+1)+' / '+tot;}
+function next(){show(cur+1);}function prev(){show(cur-1);}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();next();}if(e.key==='ArrowLeft'){e.preventDefault();prev();}});
+
+Chart.defaults.font.family="'Inter',sans-serif";
+Chart.defaults.font.size=11;
+Chart.defaults.plugins.legend.labels.padding=12;
+
+// Executive Donut
+new Chart(document.getElementById('chartExecDonut'),{type:'doughnut',data:{
+  labels:['Consulta compra (40.5%)','Engagement (23%)','Otro (28.4%)','Queja (6.1%)','Testimonio (2%)'],
+  datasets:[{data:[60,34,42,9,3],backgroundColor:['#3182ce','#9f7aea','#a0aec0','#e53e3e','#38a169'],borderWidth:2,borderColor:'#fff'}]
+},options:{responsive:true,maintainAspectRatio:false,cutout:'55%',
+  plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:8}},title:{display:true,text:'Distribucion por intencion del comentario',font:{size:13,weight:'bold'},color:'#1a365d'}}}});
+
+// Intencion Bar horizontal
+new Chart(document.getElementById('chartIntBar'),{type:'bar',data:{
+  labels:['Consulta de compra','Engagement','Otro','Queja operativa','Testimonio'],
+  datasets:[{label:'Comentarios',data:[60,34,42,9,3],backgroundColor:['#3182ce','#9f7aea','#a0aec0','#e53e3e','#38a169'],borderRadius:4}]
+},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{display:false},title:{display:true,text:'40.5% de los comentarios expresan intencion de compra directa',font:{size:13,weight:'bold'},color:'#1a365d'}},
+  scales:{x:{title:{display:true,text:'Cantidad de comentarios'},grid:{display:false}},y:{grid:{display:false}}}}});
+
+// Intencion Mensual Stacked
+new Chart(document.getElementById('chartIntMensual'),{type:'bar',data:{
+  labels:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago'],
+  datasets:[
+    {label:'Consulta compra',data:[3,8,7,11,13,5,5,8],backgroundColor:'#3182ce'},
+    {label:'Queja',data:[1,0,1,4,1,0,0,2],backgroundColor:'#e53e3e'},
+    {label:'Testimonio',data:[0,0,0,1,1,0,0,1],backgroundColor:'#38a169'},
+    {label:'Engagement',data:[0,1,0,7,12,6,6,2],backgroundColor:'#9f7aea'},
+    {label:'Otro',data:[1,3,7,5,10,7,4,5],backgroundColor:'#a0aec0'},
+  ]
+},options:{responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{position:'bottom'},title:{display:true,text:'Las consultas de compra son consistentes mes a mes; el engagement es estacional',font:{size:12,weight:'bold'},color:'#1a365d'}},
+  scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'Comentarios'}}}}});
+
+// Tasa Respuesta
+new Chart(document.getElementById('chartTasa'),{type:'bar',data:{
+  labels:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago'],
+  datasets:[
+    {label:'Con respuesta',data:[2,3,5,8,7,2,4,2],backgroundColor:'#38a169',borderRadius:3},
+    {label:'Sin respuesta',data:[1,3,3,5,5,3,2,5],backgroundColor:'#e53e3e',borderRadius:3},
+  ]
+},options:{responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{position:'bottom'},title:{display:true,text:'La tasa de respuesta cae de 67% en enero a 29% en agosto — tendencia preocupante',font:{size:12,weight:'bold'},color:'#1a365d'}},
+  scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'Comentarios de usuarios (FB)'}}}}});
+
+// Sentimiento Mensual
+new Chart(document.getElementById('chartSentMensual'),{type:'bar',data:{
+  labels:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago'],
+  datasets:[
+    {label:'Positivo',data:[0,5,4,5,3,2,0,1],backgroundColor:'#38a169',borderRadius:3},
+    {label:'Negativo',data:[0,0,1,4,1,0,1,2],backgroundColor:'#e53e3e',borderRadius:3},
+    {label:'Neutro',data:[5,7,10,19,33,16,14,15],backgroundColor:'#d69e2e',borderRadius:3},
+  ]
+},options:{responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{position:'bottom'},title:{display:true,text:'Abril concentra 4 de 9 negativos — el pico de demanda no se acompaño con atencion',font:{size:12,weight:'bold'},color:'#1a365d'}},
+  scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'Comentarios'}}}}});
+
+// Engagement por tipo
+new Chart(document.getElementById('chartEng'),{type:'bar',data:{
+  labels:['Producto\n(34 posts)','Promo/Sorteo\n(14 posts)','Otro\n(17 posts)','Humor/Meme\n(15 posts)','Testimonio\n(4 posts)'],
+  datasets:[
+    {label:'Total comentarios',data:[69,34,27,14,4],backgroundColor:'rgba(49,130,206,.25)',borderColor:'#3182ce',borderWidth:2,borderRadius:4},
+    {label:'Consultas de compra',data:[27,14,15,3,1],backgroundColor:'#3182ce',borderRadius:4},
+  ]
+},options:{responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{position:'bottom'},title:{display:true,text:'Posts de producto: mayor volumen total y mayor conversion a consultas de compra',font:{size:12,weight:'bold'},color:'#1a365d'}},
+  scales:{y:{title:{display:true,text:'Comentarios'},grid:{color:'#f0f0f0'}}}}});
+
+// Volumen semanal
+new Chart(document.getElementById('chartVolumen'),{type:'line',data:{
+  labels:['W02','W03','W04','W06','W07','W08','W09','W10','W11','W12','W13','W14','W15','W16','W17','W18','W19','W20','W21','W22','W23','W24','W25','W26','W27','W28','W29','W30','W31','W32','W33','W34'],
+  datasets:[{
+    label:'Comentarios/semana',
+    data:[1,1,3,1,2,2,7,5,2,5,3,5,4,11,3,8,4,8,3,19,5,1,7,5,3,4,2,5,2,8,8,1],
+    borderColor:'#3182ce',backgroundColor:'rgba(49,130,206,.12)',fill:true,tension:.35,
+    pointBackgroundColor:'#3182ce',pointRadius:4,pointHoverRadius:6,
+  }]
+},options:{responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{display:false},title:{display:true,text:'Pico en semana 22 (mayo) con 19 comentarios — el rush de parciales impulsa consultas',font:{size:12,weight:'bold'},color:'#1a365d'},
+    annotation:{annotations:{
+      peakLabel:{type:'label',xValue:'W22',yValue:19,content:['Pico: 19'],font:{size:10,weight:'bold'},color:'#c53030',backgroundColor:'rgba(254,215,215,.8)',padding:4},
+      abrilBox:{type:'box',xMin:'W14',xMax:'W18',backgroundColor:'rgba(229,62,62,.04)',borderColor:'rgba(229,62,62,.15)',label:{display:true,content:'Inicio ciclo',position:'start',font:{size:9},color:'#c53030'}},
+    }}
+  },
+  scales:{y:{beginAtZero:true,title:{display:true,text:'Comentarios'},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}});
+</script>
+
+</body>
+</html>
